@@ -1,0 +1,4 @@
+- [ ] Add Front Desk-only install metadata and app icons, without affecting public Skylight routes.
+- [ ] Add an isolated OneSignal push worker and enable staff subscription when a real app ID is provided.
+- [ ] Mark OTA bookings and render missing reservation fields safely in check-in lists.
+- [ ] Verify desktop/mobile Front Desk behavior and preview build; leave the public Skylight page and check-in API unchanged.

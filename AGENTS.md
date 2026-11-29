@@ -1,0 +1,1 @@
+- Keep front-desk install metadata and messaging workers scoped to `/skylight/frontdesk/` so public Skylight pages and their tracking remain unaffected.
