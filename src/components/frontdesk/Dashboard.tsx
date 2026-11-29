@@ -81,17 +81,18 @@ const Dashboard: React.FC<Props> = ({ onLogout, onSessionExpired }) => {
   const header = useMemo(
     () => (
       <header className="bg-[#16233f] text-white">
-        <div className="max-w-5xl mx-auto px-3 sm:px-4 py-3 sm:py-4 flex items-center justify-between gap-2">
-          <div className="min-w-0 text-white [&_.text-\\[\\#16233f\\]]:text-white">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <Brand onClick={goHome} />
           </div>
           <Button
             variant="outline"
             size="sm"
-            className="shrink-0 border-white/30 text-white bg-transparent hover:bg-white/10 hover:text-white"
+            aria-label="Log out"
+            className="min-h-11 shrink-0 border-white/30 bg-transparent px-3 text-white hover:bg-white/10 hover:text-white"
             onClick={onLogout}
           >
-            <LogOut className="w-4 h-4 sm:mr-2" />
+            <LogOut className="h-4 w-4 sm:mr-2" />
             <span className="hidden sm:inline">Log out</span>
           </Button>
         </div>

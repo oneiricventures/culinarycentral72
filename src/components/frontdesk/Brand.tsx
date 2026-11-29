@@ -5,19 +5,17 @@ type Props = { subtitle?: string; onClick?: () => void };
 
 const Brand: React.FC<Props> = ({ subtitle = "Front desk", onClick }) => {
   const inner = (
-    <div className="flex items-center gap-3">
-      <div className="w-10 h-10 rounded-md bg-[#16233f] flex items-center justify-center text-[#c9a24b]">
-        <Building2 className="w-5 h-5" strokeWidth={1.5} />
-      </div>
-      <div className="leading-tight text-left">
-        <div className="text-lg font-semibold text-[#16233f] tracking-tight">Skylight Suites</div>
-        <div className="text-xs uppercase tracking-widest text-[#c9a24b]">{subtitle}</div>
+    <div className="flex min-w-0 items-center gap-2.5 text-left">
+      <Building2 className="h-[22px] w-[22px] shrink-0 text-[#c9a24b]" strokeWidth={1.7} />
+      <div className="min-w-0 leading-tight">
+        <div className="whitespace-nowrap text-base font-semibold text-white sm:text-lg">Skylight Suites</div>
+        <div className="whitespace-nowrap text-[11px] uppercase tracking-[0.12em] text-[#c9a24b] sm:text-xs">{subtitle}</div>
       </div>
     </div>
   );
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className="focus:outline-none">
+      <button type="button" onClick={onClick} className="min-w-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c9a24b]">
         {inner}
       </button>
     );
