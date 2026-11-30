@@ -8,9 +8,45 @@ type KycEntry = { name: string; url: string };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+const valueOrDash = (value?: string | null) => value?.trim() || "—";
+
+const getSource = (item: CheckIn) => valueOrDash(item.platform || item.source);
+
+const getOtaLabel = (item: CheckIn) => {
+  const source = `${item.platform || ""} ${item.source || ""}`;
+  if (/airbnb/i.test(source)) return "Airbnb";
+  if (/booking\.?com/i.test(source)) return "Booking.com";
+  if (/make\s?my\s?trip|\bmmt\b/i.test(source)) return "MMT";
+  if (/agoda/i.test(source)) return "Agoda";
+  if (/expedia/i.test(source)) return "Expedia";
+  if (/goibibo/i.test(source)) return "Goibibo";
+  if (/cleartrip/i.test(source)) return "Cleartrip";
+  if (/\bota\b|\biCal\b/i.test(source)) return "OTA";
+  return null;
+};
+
+const getPrimaryName = (item: CheckIn) =>
+  valueOrDash(item.primaryName) === "—" && getOtaLabel(item)
+    ? `${getOtaLabel(item)} reservation`
+    : valueOrDash(item.primaryName);
+
+const NameWithSource: React.FC<{ item: CheckIn }> = ({ item }) => {
+  const ota = getOtaLabel(item);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <span>{getPrimaryName(item)}</span>
+      {ota && (
+        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold leading-tight text-amber-900">
+          {ota}
+        </span>
+      )}
+    </span>
+  );
+};
+
 // "2026-07-27" -> "27 Jul'26"
 const fmtDate = (s: string): string => {
-  if (!s) return "";
+  if (!s?.trim()) return "—";
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return s;
   const [, y, mo, d] = m;
@@ -35,6 +71,7 @@ const parseKyc = (kyc: string): KycEntry[] => {
 
 const Details: React.FC<{ item: CheckIn }> = ({ item }) => {
   const kyc = parseKyc(item.kyc || "");
+  const isOta = Boolean(getOtaLabel(item));
   const guestNames = (item.guestNames || "")
     .split(",")
     .map((s) => s.trim())
@@ -42,19 +79,17 @@ const Details: React.FC<{ item: CheckIn }> = ({ item }) => {
   return (
     <div className="bg-slate-50/60 px-4 py-3 text-sm space-y-2">
       <div>
-        <span className="text-slate-500">Email:</span> {item.email}
+        <span className="text-slate-500">Email:</span> {valueOrDash(item.email)}
       </div>
       <div>
-        <span className="text-slate-500">From → To:</span> {item.from} → {item.to}
+        <span className="text-slate-500">From → To:</span> {valueOrDash(item.from)} → {valueOrDash(item.to)}
       </div>
       <div>
-        <span className="text-slate-500">Consent:</span> {item.consent}
+        <span className="text-slate-500">Consent:</span> {valueOrDash(item.consent)}
       </div>
-      {guestNames.length > 0 && (
-        <div>
-          <span className="text-slate-500">Guests:</span> {guestNames.join(", ")}
-        </div>
-      )}
+      <div>
+        <span className="text-slate-500">Guests:</span> {guestNames.length > 0 ? guestNames.join(", ") : "—"}
+      </div>
       {kyc.length > 0 && (
         <div>
           <div className="text-slate-500 mb-1">KYC:</div>
@@ -69,9 +104,9 @@ const Details: React.FC<{ item: CheckIn }> = ({ item }) => {
                     href={k.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#c9a24b] hover:underline"
+                    className="break-all text-amber-700 hover:underline"
                   >
-                    view ID
+                    {isOta ? "Reservation" : "view ID"}
                   </a>
                 ) : (
                   <span className="text-slate-400">No image</span>
@@ -79,6 +114,10 @@ const Details: React.FC<{ item: CheckIn }> = ({ item }) => {
               </li>
             ))}
           </ul>
+        </div>
+      ) : (
+        <div>
+          <span className="text-slate-500">KYC:</span> —
         </div>
       )}
     </div>
@@ -100,10 +139,10 @@ const DesktopRow: React.FC<{ item: CheckIn }> = ({ item }) => {
             <ChevronRight className="w-4 h-4 text-slate-400" />
           )}
         </td>
-        <td className="px-3 py-2.5 font-medium text-[#16233f]">{item.primaryName}</td>
-        <td className="px-3 py-2.5 text-slate-600 text-center whitespace-nowrap">{item.guestCount}</td>
-        <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{item.platform}</td>
-        <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{item.mobile}</td>
+        <td className="px-3 py-2.5 font-medium text-[#16233f]"><NameWithSource item={item} /></td>
+        <td className="px-3 py-2.5 text-slate-600 text-center whitespace-nowrap">{valueOrDash(item.guestCount)}</td>
+        <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{getSource(item)}</td>
+        <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{valueOrDash(item.mobile)}</td>
         <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{fmtDate(item.checkin)}</td>
         <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{fmtDate(item.checkout)}</td>
       </tr>
@@ -133,13 +172,13 @@ const MobileCard: React.FC<{ item: CheckIn }> = ({ item }) => {
           <ChevronRight className="w-4 h-4 mt-1 text-slate-400 shrink-0" />
         )}
         <div className="flex-1 space-y-1 text-sm">
-          <div className="font-medium text-[#16233f]">{item.primaryName}</div>
+          <div className="font-medium text-[#16233f]"><NameWithSource item={item} /></div>
           <div className="text-slate-600">
-            <span className="text-slate-400">Guests:</span> {item.guestCount}{" "}
-            <span className="text-slate-400 ml-2">Source:</span> {item.platform}
+            <span className="text-slate-400">Guests:</span> {valueOrDash(item.guestCount)}{" "}
+            <span className="text-slate-400 ml-2">Source:</span> {getSource(item)}
           </div>
           <div className="text-slate-600">
-            <span className="text-slate-400">Phone:</span> {item.mobile}
+            <span className="text-slate-400">Phone:</span> {valueOrDash(item.mobile)}
           </div>
           <div className="text-slate-600 whitespace-nowrap">
             <span className="text-slate-400">Stay:</span> {fmtDate(item.checkin)} → {fmtDate(item.checkout)}
@@ -171,7 +210,7 @@ const CheckInsList: React.FC<{ items: CheckIn[]; loading: boolean }> = ({ items,
               <th className="px-3 py-2 font-semibold whitespace-nowrap">Source</th>
               <th className="px-3 py-2 font-semibold whitespace-nowrap">Phone Number</th>
               <th className="px-3 py-2 font-semibold whitespace-nowrap">Check-in</th>
-              <th className="px-3 py-2 font-semibold whitespace-nowrap">Check-out</th>
+              <th className="px-3 py-2 font-semibold whitespace-nowrap">Check-out Date</th>
             </tr>
           </thead>
           <tbody>

@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import Brand from "./Brand";
 import CheckInForm from "./CheckInForm";
 import CheckInsList from "./CheckInsList";
+import NotificationsControl from "./NotificationsControl";
 import type { CheckInRow } from "@/lib/frontdeskApi";
 import { apiPost, getToken } from "@/lib/frontdeskApi";
 import { LogOut, Plus, RefreshCw } from "lucide-react";
@@ -85,16 +86,19 @@ const Dashboard: React.FC<Props> = ({ onLogout, onSessionExpired }) => {
           <div className="min-w-0 flex-1">
             <Brand onClick={goHome} />
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label="Log out"
-            className="min-h-11 shrink-0 border-white/30 bg-transparent px-3 text-white hover:bg-white/10 hover:text-white"
-            onClick={onLogout}
-          >
-            <LogOut className="h-4 w-4 sm:mr-2" />
-            <span className="hidden sm:inline">Log out</span>
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <NotificationsControl />
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label="Log out"
+              className="min-h-11 shrink-0 border-white/30 bg-transparent px-3 text-white hover:bg-white/10 hover:text-white"
+              onClick={onLogout}
+            >
+              <LogOut className="h-4 w-4 sm:mr-2" />
+              <span className="hidden sm:inline">Log out</span>
+            </Button>
+          </div>
         </div>
       </header>
     ),

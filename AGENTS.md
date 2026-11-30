@@ -1,1 +1,1 @@
-- Keep front-desk install metadata and messaging workers scoped to `/skylight/frontdesk/` so public Skylight pages and their tracking remain unaffected.
+- Keep front-desk install metadata and messaging workers scoped to `/skylight/frontdesk/`, and read the public OneSignal app ID from `VITE_ONESIGNAL_APP_ID`, so public Skylight pages remain unaffected and no fake ID ships.
