@@ -6,7 +6,7 @@ import Brand from "./Brand";
 import CheckInForm from "./CheckInForm";
 import CheckInsList from "./CheckInsList";
 import NotificationsControl from "./NotificationsControl";
-import type { CheckInRow } from "@/lib/frontdeskApi";
+import type { CheckInPrefill, CheckInRow } from "@/lib/frontdeskApi";
 import { apiPost, getToken } from "@/lib/frontdeskApi";
 import { LogOut, Plus, RefreshCw } from "lucide-react";
 
@@ -19,6 +19,7 @@ type Props = {
 
 const Dashboard: React.FC<Props> = ({ onLogout, onSessionExpired }) => {
   const [view, setView] = useState<View>("home");
+  const [prefill, setPrefill] = useState<CheckInPrefill | null>(null);
   const [recent, setRecent] = useState<CheckInRow[]>([]);
   const [loadingRecent, setLoadingRecent] = useState(false);
 
@@ -77,7 +78,29 @@ const Dashboard: React.FC<Props> = ({ onLogout, onSessionExpired }) => {
     }
   };
 
-  const goHome = useCallback(() => setView("home"), []);
+  const goHome = useCallback(() => {
+    setPrefill(null);
+    setView("home");
+  }, []);
+
+  const startNew = useCallback(() => {
+    setPrefill(null);
+    setView("new");
+  }, []);
+
+  // "Complete check-in" on an OTA booking: open the form pre-filled with the booking's details
+  const completeCheckIn = useCallback((item: CheckInRow) => {
+    setPrefill({
+      primaryName: item.primaryName || "",
+      guestCount: item.guestCount || "",
+      checkin: item.checkin || "",
+      checkout: item.checkout || "",
+      platform: item.platform || "",
+      bookingRef: item.bookingRef || "",
+    });
+    setView("new");
+    window.scrollTo({ top: 0 });
+  }, []);
 
   const header = useMemo(
     () => (
@@ -111,6 +134,8 @@ const Dashboard: React.FC<Props> = ({ onLogout, onSessionExpired }) => {
         {header}
         <main className="max-w-3xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
           <CheckInForm
+            key={prefill?.bookingRef || "new"}
+            prefill={prefill}
             onCancel={goHome}
             onSaved={() => setView("saved")}
             onSessionExpired={onSessionExpired}
@@ -130,7 +155,7 @@ const Dashboard: React.FC<Props> = ({ onLogout, onSessionExpired }) => {
             <h2 className="text-xl font-semibold text-[#16233f] mt-4">Check-in saved</h2>
             <p className="text-slate-500 mt-1">The guest record has been recorded.</p>
             <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
-              <Button className="w-full sm:w-auto bg-[#16233f] hover:bg-[#0f1a30] text-white" onClick={() => setView("new")}>
+              <Button className="w-full sm:w-auto bg-[#16233f] hover:bg-[#0f1a30] text-white" onClick={startNew}>
                 Add another
               </Button>
               <Button variant="outline" className="w-full sm:w-auto" onClick={goHome}>
@@ -152,7 +177,7 @@ const Dashboard: React.FC<Props> = ({ onLogout, onSessionExpired }) => {
             <h2 className="text-lg font-semibold text-[#16233f]">Begin a check-in</h2>
             <p className="text-sm text-slate-500">Record a new guest arrival.</p>
           </div>
-          <Button className="w-full sm:w-auto bg-[#16233f] hover:bg-[#0f1a30] text-white" onClick={() => setView("new")}>
+          <Button className="w-full sm:w-auto bg-[#16233f] hover:bg-[#0f1a30] text-white" onClick={startNew}>
             <Plus className="w-4 h-4 mr-2" /> New check-in
           </Button>
         </section>
@@ -165,7 +190,7 @@ const Dashboard: React.FC<Props> = ({ onLogout, onSessionExpired }) => {
               <span className="hidden sm:inline">Refresh</span>
             </Button>
           </div>
-          <CheckInsList items={recent} loading={loadingRecent} />
+          <CheckInsList items={recent} loading={loadingRecent} onCompleteCheckIn={completeCheckIn} />
         </section>
 
         <section className="bg-white rounded-lg border border-slate-200 shadow-sm p-4 sm:p-6">
@@ -217,7 +242,7 @@ const Dashboard: React.FC<Props> = ({ onLogout, onSessionExpired }) => {
               <div className="text-sm text-slate-500 mb-2">
                 {briefResults.length} result{briefResults.length === 1 ? "" : "s"}
               </div>
-              <CheckInsList items={briefResults} loading={false} />
+              <CheckInsList items={briefResults} loading={false} onCompleteCheckIn={completeCheckIn} />
             </div>
           )}
         </section>

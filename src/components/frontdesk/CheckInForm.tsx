@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiPost, fileToResizedDataUrl, getToken } from "@/lib/frontdeskApi";
+import type { CheckInPrefill } from "@/lib/frontdeskApi";
 
 type Guest = { name: string; file: File | null };
 
@@ -15,15 +16,33 @@ const emailOk = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
 const mobileOk = (s: string) => /^[+\d][\d\s-]{6,19}$/.test(s.trim());
 const today = () => new Date().toISOString().slice(0, 10);
 
+// Map an OTA platform name to one of the form's radio options
+const toPlatform = (p: string): { platform: Platform | ""; other: string } => {
+  const v = (p || "").trim();
+  if (!v) return { platform: "", other: "" };
+  const exact = PLATFORMS.find((x) => x.toLowerCase() === v.toLowerCase());
+  if (exact) return { platform: exact, other: "" };
+  if (/make\s?my\s?trip|goibibo|\bmmt\b/i.test(v)) return { platform: "MakeMyTrip", other: "" };
+  if (/airbnb/i.test(v)) return { platform: "Airbnb", other: "" };
+  if (/agoda/i.test(v)) return { platform: "Agoda", other: "" };
+  if (/booking\.?com/i.test(v)) return { platform: "Booking.com", other: "" };
+  return { platform: "Others", other: v };
+};
+
 type Props = {
+  prefill?: CheckInPrefill | null;
   onCancel: () => void;
   onSaved: () => void;
   onSessionExpired: () => void;
 };
 
-const CheckInForm: React.FC<Props> = ({ onCancel, onSaved, onSessionExpired }) => {
-  const [primaryName, setPrimaryName] = useState("");
-  const [guestCountStr, setGuestCountStr] = useState("");
+const CheckInForm: React.FC<Props> = ({ prefill, onCancel, onSaved, onSessionExpired }) => {
+  const bookingRef = prefill?.bookingRef?.trim() || "";
+  const initialPlatform = toPlatform(prefill?.platform || "");
+  const [primaryName, setPrimaryName] = useState(prefill?.primaryName?.replace(/^\S+ guest \(.*\)$/, "") || "");
+  const [guestCountStr, setGuestCountStr] = useState(
+    prefill?.guestCount && /^\d+$/.test(prefill.guestCount.trim()) ? prefill.guestCount.trim() : "",
+  );
   const parsedGuestCount = Number(guestCountStr);
   const guestCountValid =
     guestCountStr.trim() !== "" &&
@@ -32,10 +51,10 @@ const CheckInForm: React.FC<Props> = ({ onCancel, onSaved, onSessionExpired }) =
     parsedGuestCount <= 20;
   const [mobile, setMobile] = useState("");
   const [email, setEmail] = useState("");
-  const [checkinDate, setCheckinDate] = useState("");
-  const [checkoutDate, setCheckoutDate] = useState("");
-  const [platform, setPlatform] = useState<Platform | "">("");
-  const [platformOther, setPlatformOther] = useState("");
+  const [checkinDate, setCheckinDate] = useState(prefill?.checkin?.slice(0, 10) || "");
+  const [checkoutDate, setCheckoutDate] = useState(prefill?.checkout?.slice(0, 10) || "");
+  const [platform, setPlatform] = useState<Platform | "">(initialPlatform.platform);
+  const [platformOther, setPlatformOther] = useState(initialPlatform.other);
   const [comingFrom, setComingFrom] = useState("");
   const [headingTo, setHeadingTo] = useState("");
   const [consent, setConsent] = useState(true);
@@ -102,9 +121,9 @@ const CheckInForm: React.FC<Props> = ({ onCancel, onSaved, onSessionExpired }) =
     if (!mobileOk(mobile)) e.mobile = "Invalid mobile";
     if (!emailOk(email)) e.email = "Invalid email";
     if (!checkinDate) e.checkinDate = "Required";
-    else if (checkinDate < minDate) e.checkinDate = "Cannot be in the past";
+    else if (!bookingRef && checkinDate < minDate) e.checkinDate = "Cannot be in the past";
     if (!checkoutDate) e.checkoutDate = "Required";
-    else if (checkoutDate < minDate) e.checkoutDate = "Cannot be in the past";
+    else if (!bookingRef && checkoutDate < minDate) e.checkoutDate = "Cannot be in the past";
     if (checkinDate && checkoutDate && checkoutDate <= checkinDate)
       e.checkoutDate = "Must be after check-in";
     if (!comingFrom.trim()) e.comingFrom = "Required";
@@ -150,6 +169,7 @@ const CheckInForm: React.FC<Props> = ({ onCancel, onSaved, onSessionExpired }) =
         consent: consent ? "Yes" : "No",
         submittedAt: new Date().toISOString(),
         guests: guestsPayload,
+        ...(bookingRef ? { bookingRef } : {}),
       });
 
       if (res.result === "unauthorized") {
@@ -214,7 +234,16 @@ const CheckInForm: React.FC<Props> = ({ onCancel, onSaved, onSessionExpired }) =
       className="bg-white rounded-lg border border-slate-200 shadow-sm p-4 sm:p-6 space-y-6"
     >
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-lg sm:text-xl font-semibold text-[#16233f]">New check-in</h1>
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-xl font-semibold text-[#16233f]">
+            {bookingRef ? "Complete check-in" : "New check-in"}
+          </h1>
+          {bookingRef && (
+            <div className="text-xs text-slate-500 mt-0.5">
+              {prefill?.platform} reservation {bookingRef} — please add mobile, email, KYC and the remaining details.
+            </div>
+          )}
+        </div>
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
@@ -270,7 +299,7 @@ const CheckInForm: React.FC<Props> = ({ onCancel, onSaved, onSessionExpired }) =
           <Label>Check-in date</Label>
           <Input
             type="date"
-            min={minDate}
+            min={bookingRef ? undefined : minDate}
             className={inputCls("checkinDate")}
             value={checkinDate}
             onChange={(e) => setCheckinDate(e.target.value)}
@@ -281,7 +310,7 @@ const CheckInForm: React.FC<Props> = ({ onCancel, onSaved, onSessionExpired }) =
           <Label>Check-out date</Label>
           <Input
             type="date"
-            min={checkinDate || minDate}
+            min={checkinDate || (bookingRef ? undefined : minDate)}
             className={inputCls("checkoutDate")}
             value={checkoutDate}
             onChange={(e) => setCheckoutDate(e.target.value)}

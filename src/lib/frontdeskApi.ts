@@ -54,6 +54,21 @@ export type CheckInRow = {
   consent: string;
   guestNames: string;
   kyc: string;
+  // OTA bookings (Airbnb / MakeMyTrip / Agoda) — empty for walk-ins
+  bookingRef?: string;
+  payment?: string;
+  room?: string;
+  status?: string; // "Confirmed" | "Checked in" | "Cancelled" | "Pending – …"
+};
+
+// Data used to pre-fill the check-in form when completing an OTA booking
+export type CheckInPrefill = {
+  primaryName: string;
+  guestCount: string;
+  checkin: string;
+  checkout: string;
+  platform: string;
+  bookingRef: string;
 };
 
 export async function fileToResizedDataUrl(file: File, maxWidth = 1600): Promise<string> {
