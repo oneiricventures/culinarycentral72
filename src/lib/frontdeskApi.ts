@@ -1,26 +1,28 @@
 // Google Apps Script backend for the front-desk check-in feature.
 export const CHECKIN_API_URL =
   "https://script.google.com/macros/s/AKfycbwIBgf5LtGLM1QCmpodG4B7jMQD4aFeee_K4z_HQrTDhE8ZvU0CAnOCnweieH9knqex/exec";
-
+ 
 const TOKEN_KEY = "skylight_frontdesk_token";
 const NAME_KEY = "skylight_frontdesk_name";
-
+// localStorage (not sessionStorage) so the installed app stays signed in when reopened.
+// The server still ends the session after 6 hours of inactivity.
+ 
 export type ApiResult<T = unknown> =
   | ({ result: "success" } & T)
   | { result: "error"; message?: string }
   | { result: "unauthorized" };
-
-export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
-export const getName = () => sessionStorage.getItem(NAME_KEY);
+ 
+export const getToken = () => localStorage.getItem(TOKEN_KEY);
+export const getName = () => localStorage.getItem(NAME_KEY);
 export const setSession = (token: string, name?: string) => {
-  sessionStorage.setItem(TOKEN_KEY, token);
-  if (name) sessionStorage.setItem(NAME_KEY, name);
+  localStorage.setItem(TOKEN_KEY, token);
+  if (name) localStorage.setItem(NAME_KEY, name);
 };
 export const clearSession = () => {
-  sessionStorage.removeItem(TOKEN_KEY);
-  sessionStorage.removeItem(NAME_KEY);
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(NAME_KEY);
 };
-
+ 
 export async function apiPost<T = Record<string, unknown>>(
   payload: Record<string, unknown>,
 ): Promise<ApiResult<T>> {
@@ -37,7 +39,7 @@ export async function apiPost<T = Record<string, unknown>>(
     return { result: "error", message: "Unexpected server response" };
   }
 }
-
+ 
 export type CheckInRow = {
   loggedAt: string;
   submittedAt: string;
@@ -62,7 +64,7 @@ export type CheckInRow = {
   amountPaid?: string; // what the guest paid (from the OTA email)
   amountEarned?: string; // our net payout (number, or a note such as "Not in Agoda email")
 };
-
+ 
 // Data used to pre-fill the check-in form when completing an OTA booking
 export type CheckInPrefill = {
   primaryName: string;
@@ -72,7 +74,7 @@ export type CheckInPrefill = {
   platform: string;
   bookingRef: string;
 };
-
+ 
 export async function fileToResizedDataUrl(file: File, maxWidth = 1600): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, maxWidth / bitmap.width);
@@ -85,3 +87,4 @@ export async function fileToResizedDataUrl(file: File, maxWidth = 1600): Promise
   ctx.drawImage(bitmap, 0, 0, w, h);
   return canvas.toDataURL("image/jpeg", 0.85);
 }
+ 
