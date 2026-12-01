@@ -26,7 +26,7 @@ declare global {
   }
 }
 
-const APP_ID = import.meta.env.VITE_ONESIGNAL_APP_ID?.trim() ?? "";
+const APP_ID = import.meta.env.VITE_ONESIGNAL_APP_ID?.trim() || "136d121f-a707-4abb-9681-f2db3c6b72d7";
 const WORKER_PATH = "/skylight/frontdesk/OneSignalSDKWorker.js";
 const WORKER_SCOPE = "/skylight/frontdesk/";
 let oneSignalPromise: Promise<OneSignalInstance> | null = null;
