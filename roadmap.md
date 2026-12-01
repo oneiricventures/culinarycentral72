@@ -2,4 +2,4 @@
 - [ ] Activate OneSignal staff subscriptions once the real app ID is provided.
 - [x] Add the isolated OneSignal worker and staff notification control.
 - [x] Mark OTA bookings and render missing reservation fields safely in check-in lists.
-- [ ] Verify desktop/mobile Front Desk behavior and preview build; leave the public Skylight page and check-in API unchanged.
+- [x] Verify desktop/mobile Front Desk behavior, install assets, and preview build; leave the public Skylight page and check-in API unchanged.

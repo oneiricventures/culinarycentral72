@@ -10,7 +10,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 const valueOrDash = (value?: string | null) => value?.trim() || "—";
 
-const getSource = (item: CheckIn) => valueOrDash(item.platform || item.source);
+const getSource = (item: CheckIn) => valueOrDash(item.platform?.trim() || item.source);
 
 const getOtaLabel = (item: CheckIn) => {
   const source = `${item.platform || ""} ${item.source || ""}`;
@@ -90,7 +90,7 @@ const Details: React.FC<{ item: CheckIn }> = ({ item }) => {
       <div>
         <span className="text-slate-500">Guests:</span> {guestNames.length > 0 ? guestNames.join(", ") : "—"}
       </div>
-      {kyc.length > 0 && (
+      {kyc.length > 0 ? (
         <div>
           <div className="text-slate-500 mb-1">KYC:</div>
           <ul className="space-y-1">

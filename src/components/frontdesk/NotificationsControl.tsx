@@ -64,7 +64,9 @@ const NotificationsControl: React.FC = () => {
   };
 
   const hint =
-    status === "needs-home-screen"
+    status === "unconfigured"
+      ? "Booking alerts are not set up yet."
+      : status === "needs-home-screen"
       ? "Add to Home Screen to get booking alerts."
       : status === "embedded"
         ? "Open Front Desk in a new tab to enable booking alerts."
@@ -91,7 +93,13 @@ const NotificationsControl: React.FC = () => {
         type="button"
         variant="outline"
         size="sm"
-        aria-label={status === "enabled" ? "Disable booking alerts" : "Enable booking alerts"}
+        aria-label={
+          status === "enabled"
+            ? "Disable booking alerts"
+            : status === "unconfigured"
+              ? "Booking alerts are not configured"
+              : "Enable booking alerts"
+        }
         title={hint ?? label}
         disabled={disabled}
         onClick={toggleNotifications}
