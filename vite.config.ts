@@ -1,9 +1,9 @@
-
+ 
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
-
+ 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   base: "/", // 👈 This tells Vite you're deploying from domain root
@@ -33,6 +33,8 @@ export default defineConfig(({ mode }) => ({
       input: {
         main: path.resolve(__dirname, "index.html"),
         skylight: path.resolve(__dirname, "skylight/index.html"),
+        // Front desk gets its own real page so the installed app opens directly (no 404 redirect)
+        frontdesk: path.resolve(__dirname, "skylight/frontdesk/index.html"),
       },
       output: {
         // Ensure consistent chunk naming for better caching
@@ -43,3 +45,4 @@ export default defineConfig(({ mode }) => ({
     },
   },
 }));
+ 
