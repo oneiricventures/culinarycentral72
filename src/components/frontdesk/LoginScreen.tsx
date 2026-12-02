@@ -54,6 +54,13 @@ const LoginScreen: React.FC<Props> = ({ onLogin, notice }) => {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // "Keep me signed in" (30 days). Read through a ref so the Google callback always sees the latest value.
+  const [keep, setKeep] = useState(() => localStorage.getItem("skylight_frontdesk_keep") !== "0");
+  const keepRef = useRef(keep);
+  useEffect(() => {
+    keepRef.current = keep;
+    localStorage.setItem("skylight_frontdesk_keep", keep ? "1" : "0");
+  }, [keep]);
  
   const finishLogin = useCallback(
     (res: LoginResponse) => {
@@ -74,7 +81,7 @@ const LoginScreen: React.FC<Props> = ({ onLogin, notice }) => {
       setDenied(null);
       setBusy(true);
       try {
-        const res = (await apiPost({ action: "googleLogin", credential: r.credential })) as LoginResponse;
+        const res = (await apiPost({ action: "googleLogin", credential: r.credential, keep: keepRef.current })) as LoginResponse;
         if (finishLogin(res)) return;
         if (res.result === "unauthorised") {
           setDenied(res.email || "this Google account");
@@ -131,7 +138,7 @@ const LoginScreen: React.FC<Props> = ({ onLogin, notice }) => {
     setError(null);
     setBusy(true);
     try {
-      const res = (await apiPost({ action: "login", username: username.trim(), password })) as LoginResponse;
+      const res = (await apiPost({ action: "login", username: username.trim(), password, keep })) as LoginResponse;
       if (!finishLogin(res)) setError(res.message || "Invalid username or password.");
     } catch {
       setError("Network error. Please try again.");
@@ -185,6 +192,14 @@ const LoginScreen: React.FC<Props> = ({ onLogin, notice }) => {
             )}
           </div>
  
+          <label className="flex cursor-pointer items-start gap-2 text-sm text-slate-700">
+            <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#16233f]" />
+            <span>
+              Keep me signed in on this device
+              <span className="block text-xs text-slate-500">For 30 days. Access ends straight away if your email is removed from Staff Access.</span>
+            </span>
+          </label>
+
           {error && !showPassword && (
             <div className="text-sm text-red-600 bg-red-50 border border-red-100 rounded px-3 py-2">{error}</div>
           )}

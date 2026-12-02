@@ -1,9 +1,17 @@
 import React, { useEffect, useState, useCallback } from "react";
 import LoginScreen from "@/components/frontdesk/LoginScreen";
 import Dashboard from "@/components/frontdesk/Dashboard";
+import GuestCheckIn from "@/components/frontdesk/GuestCheckIn";
 import { getToken, clearSession } from "@/lib/frontdeskApi";
 
+// Guest self check-in links: /skylight/frontdesk/?checkin=<id>.<key>  or  ?checkin=walkin  (no sign-in needed)
+const guestCode = () => {
+  const v = new URLSearchParams(window.location.search).get("checkin");
+  return v && (v === "walkin" || /^[\w-]+\.[\w-]+$/.test(v)) ? v : null;
+};
+
 const FrontDesk: React.FC = () => {
+  const [guest] = useState<string | null>(guestCode());
   const [token, setToken] = useState<string | null>(getToken());
   const [sessionMsg, setSessionMsg] = useState<string | null>(null);
 
@@ -65,6 +73,7 @@ const FrontDesk: React.FC = () => {
     if (msg) setSessionMsg(msg);
   }, []);
 
+  if (guest) return <GuestCheckIn code={guest} />;
   if (!token) return <LoginScreen onLogin={onLogin} notice={sessionMsg} />;
   return <Dashboard onLogout={onLogout} onSessionExpired={() => onLogout("Session expired. Please log in again.")} />;
 };
