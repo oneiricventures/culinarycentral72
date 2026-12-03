@@ -110,7 +110,8 @@ export type CheckInPrefill = {
 };
 
 export type Room = { room: string; type: string; listing?: string; order?: number };
-export type Block = { id: string; room: string; from: string; to: string; note: string; by: string };
+// source "airbnb" = copied from the Airbnb calendar (read-only here); "desk" = blocked in this app
+export type Block = { id: string; room: string; from: string; to: string; note: string; by: string; source?: "airbnb" | "desk" };
 export type Me = { id: string; email: string; name: string; role: "Front desk" | "Manager" | "Owner" };
 
 export async function fileToResizedDataUrl(file: File, maxSide = 1600): Promise<string> {

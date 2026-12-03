@@ -138,13 +138,32 @@ export const roomTypes = (rooms: Room[]) => {
 };
 export const freeCount = (type: string, rooms: Room[], bookings: Booking[], blocks: Block[], iso: string) => {
   const inType = rooms.filter((r) => r.type === type);
-  const names = new Set(inType.map((r) => r.room));
-  const used = bookings.filter(
-    (b) => occupiesNight(b, iso) && ((b.assignedRoom && names.has(b.assignedRoom)) || (!b.assignedRoom && b.roomType === type)),
-  ).length;
-  const blocked = inType.filter((r) => blockOn(blocks, r.room, iso)).length;
-  return Math.max(0, inType.length - used - blocked);
+  // a room counts once, whether it has a booking, a block, or both
+  const freeRoomsTonight = inType.filter((r) => !bookingOn(bookings, r.room, iso) && !blockOn(blocks, r.room, iso)).length;
+  const unassigned = bookings.filter((b) => occupiesNight(b, iso) && !b.assignedRoom && b.roomType === type).length;
+  return Math.max(0, freeRoomsTonight - unassigned);
 };
+// Nights of a block that are not covered by a booking in the same room (Airbnb often blocks dates sold elsewhere)
+export const blockRuns = (k: Block, bookings: Booking[], from: string, to: string) => {
+  const runs: { from: string; to: string }[] = [];
+  const start = k.from > from ? k.from : from;
+  const end = k.to < to ? k.to : to;
+  let cur: { from: string; to: string } | null = null;
+  for (let d = start; d <= end; d = addDays(d, 1)) {
+    if (bookingOn(bookings, k.room, d)) {
+      cur = null;
+      continue;
+    }
+    if (cur) cur.to = d;
+    else {
+      cur = { from: d, to: d };
+      runs.push(cur);
+    }
+  }
+  return runs;
+};
+export const airbnbBlocked = (blocks: Block[], room: string, checkin: string, checkout: string) =>
+  blocks.some((k) => k.source === "airbnb" && k.room === room && k.from < checkout && k.to >= checkin);
 // Rooms free for every night checkin..checkout-1 (ignoring the booking `selfId`)
 export const freeRooms = (rooms: Room[], bookings: Booking[], blocks: Block[], checkin: string, checkout: string, selfId?: string) => {
   const list: string[] = [];
@@ -154,7 +173,7 @@ export const freeRooms = (rooms: Room[], bookings: Booking[], blocks: Block[], c
     rooms
       .filter((r) =>
         list.every(
-          (n) => !blockOn(blocks, r.room, n) && !bookings.some((b) => b.id !== selfId && b.assignedRoom === r.room && occupiesNight(b, n)),
+          (n) => !blockOn(blocks.filter((k) => k.source !== "airbnb"), r.room, n) && !bookings.some((b) => b.id !== selfId && b.assignedRoom === r.room && occupiesNight(b, n)),
         ),
       )
       .map((r) => r.room),
