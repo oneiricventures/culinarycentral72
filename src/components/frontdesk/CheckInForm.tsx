@@ -3,6 +3,7 @@ import { QrCode } from "lucide-react";
 import { api, errMsg, fileToResizedDataUrl, type Block, type Booking, type Room } from "@/lib/frontdeskApi";
 import {
   addDays,
+  airbnbBlocked,
   displayName,
   fmtDay,
   freeRooms,
@@ -277,7 +278,7 @@ const CheckInForm: React.FC<Props> = ({ booking: b, rooms, onClose, onSaved, onS
                 return (
                   <option key={r.room} value={r.room} disabled={busyRoom && r.room !== b?.assignedRoom}>
                     {r.room}
-                    {busyRoom ? " — not free" : ""}
+                    {busyRoom ? " — not free" : avail && airbnbBlocked(avail.blocks, r.room, checkin, checkout) ? " — blocked on Airbnb" : ""}
                   </option>
                 );
               })}

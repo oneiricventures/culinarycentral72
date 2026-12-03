@@ -17,6 +17,7 @@ import {
   waLink,
   addDays,
   daysBetween,
+  airbnbBlocked,
 } from "@/lib/frontdeskUtils";
 import IdPhotos from "./IdPhotos";
 import { BookingDetails, type Actions } from "./BookingViews";
@@ -251,7 +252,7 @@ export const VerifyDialog: React.FC<{ b: Booking; rooms: Room[]; onClose: () => 
                   {t.rooms.map((r) => (
                     <option key={r.room} value={r.room} disabled={!!free && !free.has(r.room) && r.room !== b.assignedRoom}>
                       {r.room}
-                      {free && !free.has(r.room) ? " — not free" : ""}
+                      {free && !free.has(r.room) ? " — not free" : avail && airbnbBlocked(avail.blocks, r.room, b.checkin, b.checkout || addDays(b.checkin, 1)) ? " — blocked on Airbnb" : ""}
                     </option>
                   ))}
                 </optgroup>
@@ -372,20 +373,30 @@ export const ViewBlockDialog: React.FC<{ k: Block; onClose: () => void; onDone: 
     else setErr(errMsg(r));
   };
   const n = daysBetween(k.from, k.to) + 1;
+  const fromAirbnb = k.source === "airbnb";
   return (
     <Modal
       title={`${k.room} · blocked`}
       size="sheet"
       onClose={onClose}
       footer={
-        <>
-          <Btn tone="danger" onClick={unblock} disabled={busy}>
-            {busy ? "Removing…" : "Unblock"}
-          </Btn>
+        fromAirbnb ? (
           <Btn onClick={onClose}>Close</Btn>
-        </>
+        ) : (
+          <>
+            <Btn tone="danger" onClick={unblock} disabled={busy}>
+              {busy ? "Removing…" : "Unblock"}
+            </Btn>
+            <Btn onClick={onClose}>Close</Btn>
+          </>
+        )
       }
     >
+      {fromAirbnb && (
+        <p className="mb-3 mt-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+          These nights are blocked in the Airbnb app. To open them, change the Airbnb calendar — it updates here within 15 minutes. You can still check a guest into this room.
+        </p>
+      )}
       <div className="grid grid-cols-[100px_1fr] gap-x-2.5 gap-y-1 text-[13.5px]">
         <span className="text-slate-500">Nights</span>
         <span>
@@ -394,7 +405,7 @@ export const ViewBlockDialog: React.FC<{ k: Block; onClose: () => void; onDone: 
         <span className="text-slate-500">Note</span>
         <b>{k.note}</b>
         <span className="text-slate-500">Blocked by</span>
-        <span>{k.by}</span>
+        <span>{fromAirbnb ? "Airbnb calendar" : k.by}</span>
       </div>
       <FieldError msg={err || undefined} />
     </Modal>

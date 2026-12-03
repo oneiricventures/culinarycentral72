@@ -4,6 +4,7 @@ import { api, type Block, type Booking, type Room } from "@/lib/frontdeskApi";
 import {
   addDays,
   blockOn,
+  blockRuns,
   daysBetween,
   bookingOn,
   dayNum,
@@ -30,6 +31,8 @@ const BAR: Record<string, string> = {
   Other: "bg-slate-500",
 };
 const HATCH = { background: "repeating-linear-gradient(135deg,#94a3b8 0 5px,#cbd5e1 5px 10px)" };
+const HATCH_AIRBNB = { background: "repeating-linear-gradient(135deg,#fda4af 0 5px,#ffe4e6 5px 10px)" };
+const hatch = (k: Block) => (k.source === "airbnb" ? HATCH_AIRBNB : HATCH);
 
 type Props = {
   rooms: Room[];
@@ -50,7 +53,11 @@ const Legend = () => (
     ))}
     <span className="inline-flex items-center gap-1.5">
       <i className="inline-block h-3 w-3 rounded-sm" style={HATCH} />
-      Blocked
+      Blocked here
+    </span>
+    <span className="inline-flex items-center gap-1.5">
+      <i className="inline-block h-3 w-3 rounded-sm" style={HATCH_AIRBNB} />
+      Blocked on Airbnb
     </span>
     <span className="font-bold text-red-600">0 free = full</span>
   </div>
@@ -222,7 +229,7 @@ const CalendarView: React.FC<Props> = ({ rooms, isPhone, refreshKey, onOpenBooki
                                   {displayName(b)[0]}
                                 </span>
                               ) : k ? (
-                                <span className="mx-px h-[22px] w-full rounded" style={HATCH} />
+                                <span className="mx-px h-[22px] w-full rounded" style={hatch(k)} />
                               ) : null}
                             </button>
                           );
@@ -317,25 +324,25 @@ const CalendarView: React.FC<Props> = ({ rooms, isPhone, refreshKey, onOpenBooki
                         </button>
                       );
                     })}
-                    {rowBlocks.map((k) => {
-                      const s = k.from < start ? start : k.from;
-                      const eLast = k.to > end ? end : k.to;
-                      const from = dates.indexOf(s);
-                      const span = dates.indexOf(eLast) - from + 1;
-                      if (from < 0 || span <= 0 || eLast < s) return null;
-                      return (
-                        <button
-                          type="button"
-                          key={k.id}
-                          onClick={() => onOpenBlock(k)}
-                          title={`Blocked: ${k.note}`}
-                          className="z-[1] mx-[3px] my-1.5 flex h-[22px] items-center overflow-hidden whitespace-nowrap rounded-md px-2 text-[11.5px] font-semibold text-slate-800"
-                          style={{ ...HATCH, gridColumn: `${from + 2} / span ${span}`, gridRow: 1 }}
-                        >
-                          ⊘ {k.note}
-                        </button>
-                      );
-                    })}
+                    {rowBlocks.flatMap((k) =>
+                      blockRuns(k, bookings, start, end).map((run) => {
+                        const from = dates.indexOf(run.from);
+                        const span = dates.indexOf(run.to) - from + 1;
+                        if (from < 0 || span <= 0) return null;
+                        return (
+                          <button
+                            type="button"
+                            key={k.id + run.from}
+                            onClick={() => onOpenBlock(k)}
+                            title={`Blocked: ${k.note}`}
+                            className="z-[1] mx-[3px] my-1.5 flex h-[22px] items-center overflow-hidden whitespace-nowrap rounded-md px-2 text-[11.5px] font-semibold text-slate-800"
+                            style={{ ...hatch(k), gridColumn: `${from + 2} / span ${span}`, gridRow: 1 }}
+                          >
+                            ⊘ {k.note}
+                          </button>
+                        );
+                      }),
+                    )}
                   </div>
                 );
               })}
