@@ -96,6 +96,8 @@ export type CheckInRow = {
   checkedOutBy?: string;
   notes?: string;
   guestKey?: string; // signs the guest self check-in link
+  deskAmount?: string; // ₹ collected at the front desk
+  deskMode?: string; // UPI | Cash | Card
 };
 export type Booking = CheckInRow;
 
