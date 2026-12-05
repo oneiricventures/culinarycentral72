@@ -80,13 +80,14 @@ export const validPhone = (p: string) => digits(p).length >= 10 && digits(p).len
 export const validEmail = (e: string) => !e.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
 
 // ---------- bookings ----------
-export type Platform = "Airbnb" | "MakeMyTrip" | "Agoda" | "Booking.com" | "Direct" | "Other";
+export type Platform = "Airbnb" | "MakeMyTrip" | "Agoda" | "Booking.com" | "Google" | "Direct" | "Other";
 export const platformOf = (b: Pick<Booking, "platform" | "source">): Platform => {
   const s = `${b.platform || ""} ${b.source || ""}`;
   if (/airbnb/i.test(s)) return "Airbnb";
   if (/make\s?my\s?trip|goibibo|\bmmt\b/i.test(s)) return "MakeMyTrip";
   if (/agoda/i.test(s)) return "Agoda";
   if (/booking\.?com/i.test(s)) return "Booking.com";
+  if (/google/i.test(b.platform || "")) return "Google";
   if (!b.platform || /direct|walk/i.test(b.platform)) return "Direct";
   return "Other";
 };
@@ -103,6 +104,11 @@ export const statusOf = (b: Booking): StatusKind => {
   if (s.startsWith("pending")) return "pending";
   if (!s && b.mobile) return "checkedin";
   return "confirmed";
+};
+export const isAdvance = (b: Booking) => /^Advance booking/i.test(b.source || "");
+export const balanceDue = (b: Booking) => {
+  const t = Number(b.totalAmount) || 0;
+  return t > 0 ? Math.max(0, t - (Number(b.advanceAmount) || 0) - (Number(b.deskAmount) || 0)) : 0;
 };
 export const isOpen = (b: Booking) => ["confirmed", "pending"].includes(statusOf(b));
 export const isLive = (b: Booking) => !["cancelled", "rejected"].includes(statusOf(b));

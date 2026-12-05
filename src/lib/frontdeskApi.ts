@@ -98,6 +98,9 @@ export type CheckInRow = {
   guestKey?: string; // signs the guest self check-in link
   deskAmount?: string; // ₹ collected at the front desk
   deskMode?: string; // UPI | Cash | Card
+  totalAmount?: string; // advance bookings: total agreed
+  advanceAmount?: string; // advance received when booking
+  advanceMode?: string;
 };
 export type Booking = CheckInRow;
 
