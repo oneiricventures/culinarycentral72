@@ -17,6 +17,8 @@ import {
 import GuestIdBlocks, { resizeGuests, scrollToFirstError, type GuestEntry } from "./GuestIdBlocks";
 import { Btn, FieldError, Label, Modal, SourceBadge, Stepper, inputCls } from "./ui";
 
+const PAY_MODES = ["UPI", "Cash", "Card"] as const;
+const OTA_RE = /airbnb|make\s?my\s?trip|goibibo|mmt|agoda|booking\.?com/i;
 const SOURCES = ["Direct", "Airbnb", "MakeMyTrip", "Agoda", "Booking.com", "Other"] as const;
 
 type Props = {
@@ -35,10 +37,14 @@ const CheckInForm: React.FC<Props> = ({ booking: b, rooms, onClose, onSaved, onS
   const [name, setName] = useState("");
   const [source, setSource] = useState<(typeof SOURCES)[number]>("Direct");
   const [sourceOther, setSourceOther] = useState("");
+  // Direct / walk-in check-ins must record the money taken; OTA bookings were paid online
   const [checkout, setCheckout] = useState(b?.checkout || addDays(today, 1));
   const [mobile, setMobile] = useState(b?.mobile || "");
   const [email, setEmail] = useState(b?.email || "");
   const [room, setRoom] = useState(b?.assignedRoom || "");
+  const [amount, setAmount] = useState("");
+  const [payMode, setPayMode] = useState("");
+  const amountRequired = b ? !OTA_RE.test(b.platform || b.source || "") : source === "Direct" || source === "Other";
   const [from, setFrom] = useState(b?.from || "");
   const [to, setTo] = useState(b?.to || "");
   const [consent, setConsent] = useState(true);
@@ -91,6 +97,11 @@ const CheckInForm: React.FC<Props> = ({ booking: b, rooms, onClose, onSaved, onS
     if (!validEmail(email)) e.email = "Check the email address";
     if (!room) e.room = "Choose the room";
     else if (free && !free.has(room)) e.room = `${room} is not free for these dates`;
+    // amount collected: required for direct check-ins, optional extra for OTA bookings
+    const amt = Number(amount);
+    if (amountRequired && !(amt > 0)) e.amount = "Enter the amount collected";
+    else if (amount.trim() && !(amt > 0)) e.amount = "Enter a valid amount";
+    if (amt > 0 && !payMode) e.payMode = "Choose how the guest paid";
     guests.forEach((g, i) => {
       if (!g.name.trim()) e[`gn${i}`] = "Enter the name as on the ID";
       if (!g.front) e[`gf${i}`] = "Add the front of the ID";
@@ -120,6 +131,8 @@ const CheckInForm: React.FC<Props> = ({ booking: b, rooms, onClose, onSaved, onS
         checkout,
         platform,
         room,
+        deskAmount: Number(amount) > 0 ? Number(amount) : "",
+        deskMode: Number(amount) > 0 ? payMode : "",
         from: from.trim(),
         to: to.trim(),
         consent: consent ? "Yes" : "No",
@@ -132,6 +145,9 @@ const CheckInForm: React.FC<Props> = ({ booking: b, rooms, onClose, onSaved, onS
       }
       if (res.result === "error" && res.field === "room") {
         setErr("room", res.message || "Room not free");
+        scrollToFirstError();
+      } else if (res.result === "error" && (res.field === "deskAmount" || res.field === "deskMode")) {
+        setErr(res.field === "deskAmount" ? "amount" : "payMode", res.message || "Check the payment");
         scrollToFirstError();
       } else setSubmitError(errMsg(res, "Could not save. Please try again."));
     } catch {
@@ -289,6 +305,43 @@ const CheckInForm: React.FC<Props> = ({ booking: b, rooms, onClose, onSaved, onS
           <div className="mt-1 text-[11.5px] text-slate-500">{b.roomType ? `Booked as ${b.roomType} — pick which room.` : "Pick the room."}</div>
         )}
         <FieldError msg={errors.room} />
+      </div>
+
+      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2.5">
+        <div className="min-w-0">
+          <Label optional={!amountRequired}>{amountRequired ? "Amount collected (₹) *" : "Extra collected at desk (₹)"}</Label>
+          <input
+            className={inputCls(!!errors.amount)}
+            data-err={errors.amount ? "1" : undefined}
+            inputMode="decimal"
+            placeholder="e.g. 2200"
+            value={amount}
+            onChange={(e) => {
+              setAmount(e.target.value.replace(/[^\d.]/g, ""));
+              setErr("amount", null);
+            }}
+          />
+          <FieldError msg={errors.amount} />
+        </div>
+        <div>
+          <Label>{amountRequired || Number(amount) > 0 ? "Paid by *" : "Paid by"}</Label>
+          <div data-err={errors.payMode ? "1" : undefined} className={`inline-flex h-[42px] overflow-hidden rounded-lg border ${errors.payMode ? "border-red-500" : "border-slate-300"}`}>
+            {PAY_MODES.map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => {
+                  setPayMode(m);
+                  setErr("payMode", null);
+                }}
+                className={`px-3 text-sm font-semibold ${payMode === m ? "bg-[#16233f] text-white" : "bg-white text-[#16233f]"} border-l border-slate-300 first:border-l-0`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+          <FieldError msg={errors.payMode} />
+        </div>
       </div>
 
       <div className="mb-3">

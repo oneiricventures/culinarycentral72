@@ -158,6 +158,7 @@ export const BookingDetails: React.FC<{ b: Booking; a: Actions }> = ({ b, a }) =
             <div className="grid grid-cols-[104px_1fr] gap-x-2.5 gap-y-1 text-[13.5px] leading-normal sm:grid-cols-[118px_1fr]">
               <KV k="Amount paid">{inr(b.amountPaid)}</KV>
               <KV k="Amount earned">{inr(b.amountEarned)}</KV>
+              {b.deskAmount && <KV k="Collected at desk">{inr(b.deskAmount)}{b.deskMode ? ` · ${b.deskMode}` : ""}</KV>}
               {b.payment && <KV k="Payment">{b.payment}</KV>}
             </div>
           </Sec>
