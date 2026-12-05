@@ -36,6 +36,9 @@ export const DetailsDialog: React.FC<{ b: Booking; a: Actions; onClose: () => vo
 export const CheckoutDialog: React.FC<{ b: Booking; onClose: () => void; onDone: Done }> = ({ b, onClose, onDone }) => {
   const [time, setTime] = useState(nowHHMM());
   const [note, setNote] = useState("");
+  const today = todayIso();
+  const early = !!b.checkout && b.checkout > today;
+  const nightsFreed = early ? daysBetween(today, b.checkout) : 0;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const save = async () => {
@@ -43,7 +46,7 @@ export const CheckoutDialog: React.FC<{ b: Booking; onClose: () => void; onDone:
     setErr(null);
     const r = await api("checkout", { id: b.id, time, note });
     setBusy(false);
-    if (r.result === "success") onDone(`${displayName(b)} checked out`);
+    if (r.result === "success") onDone(early ? `${displayName(b)} checked out early · ${nightsFreed} night${nightsFreed === 1 ? "" : "s"} freed` : `${displayName(b)} checked out`);
     else setErr(errMsg(r));
   };
   return (
@@ -65,6 +68,12 @@ export const CheckoutDialog: React.FC<{ b: Booking; onClose: () => void; onDone:
         <br />
         <span className="text-xs text-slate-500">{b.checkedInAt ? `Checked in ${fmtStamp(b.checkedInAt)}` : `Stay ${fmtShort(b.checkin)} → ${fmtShort(b.checkout)}`}</span>
       </p>
+      {early && (
+        <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          Leaving early — booked till {fmtShort(b.checkout)}. {roomLabel(b)} becomes free from tonight ({nightsFreed} night{nightsFreed === 1 ? "" : "s"}
+          {nightsFreed > 1 ? `: ${fmtShort(today)} – ${fmtShort(addDays(b.checkout, -1))}` : `: ${fmtShort(today)}`}) for new bookings. Airbnb updates within ~3 hours.
+        </div>
+      )}
       <div className="mb-3 grid grid-cols-2 gap-2.5">
         <div>
           <Label>Date</Label>
@@ -411,3 +420,65 @@ export const ViewBlockDialog: React.FC<{ k: Block; onClose: () => void; onDone: 
     </Modal>
   );
 };
+
+// ---------- cancel an advance booking ----------
+export const CancelBookingDialog: React.FC<{ b: Booking; onClose: () => void; onDone: Done }> = ({ b, onClose, onDone }) => {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const go = async () => {
+    setBusy(true);
+    const r = await api("cancelBooking", { id: b.id, reason: reason.trim() });
+    setBusy(false);
+    if (r.result === "success") onDone(`Booking cancelled · ${displayName(b)}`);
+    else setErr(errMsg(r));
+  };
+  return (
+    <Modal
+      title="Cancel booking"
+      size="sheet"
+      onClose={onClose}
+      footer={
+        <>
+          <Btn onClick={onClose}>Keep booking</Btn>
+          <Btn tone="danger" onClick={go} disabled={busy}>
+            {busy ? "Cancelling…" : "Cancel booking"}
+          </Btn>
+        </>
+      }
+    >
+      <p className="mt-0 text-sm">
+        <b>{displayName(b)}</b> · {roomLabel(b)} · {fmtShort(b.checkin)} → {fmtShort(b.checkout)}
+      </p>
+      {Number(b.advanceAmount) > 0 && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Advance of ₹{b.advanceAmount} was received — settle any refund with the guest.</p>
+      )}
+      <Label optional>Reason</Label>
+      <input className={inputCls()} placeholder="e.g. Guest changed plans" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <FieldError msg={err || undefined} />
+    </Modal>
+  );
+};
+
+// ---------- choose what to do (phone + button / calendar dates) ----------
+export const ChoiceDialog: React.FC<{
+  title: string;
+  options: { label: string; hint: string; onPick: () => void; tone?: "primary" | "default" }[];
+  onClose: () => void;
+}> = ({ title, options, onClose }) => (
+  <Modal title={title} size="sheet" onClose={onClose}>
+    <div className="space-y-2.5 pb-1">
+      {options.map((o) => (
+        <button
+          key={o.label}
+          type="button"
+          onClick={o.onPick}
+          className={`w-full rounded-xl border px-4 py-3 text-left ${o.tone === "primary" ? "border-[#16233f] bg-[#16233f] text-white" : "border-slate-300 bg-white text-[#16233f]"}`}
+        >
+          <div className="text-[15px] font-bold">{o.label}</div>
+          <div className={`text-xs ${o.tone === "primary" ? "text-slate-200" : "text-slate-500"}`}>{o.hint}</div>
+        </button>
+      ))}
+    </div>
+  </Modal>
+);

@@ -5,11 +5,11 @@ import { addDays, displayName, fmtShort, fmtStamp, maskPhone, platformOf, roomLa
 import { BookingDetails, type Actions } from "./BookingViews";
 import { Btn, Card, SourceBadge, StatusBadge, inputCls } from "./ui";
 
-const FILTERS = ["All", "Airbnb", "MakeMyTrip", "Agoda", "Direct", "Cancelled"] as const;
+const FILTERS = ["All", "Airbnb", "MakeMyTrip", "Agoda", "Google", "Direct", "Cancelled"] as const;
 
-type Props = { isPhone: boolean; refreshKey: number; a: Actions; onNew: () => void; onWalkInQr: () => void };
+type Props = { isPhone: boolean; refreshKey: number; a: Actions; onNew: () => void; onNewBooking?: () => void; onWalkInQr: () => void };
 
-const CheckInsView: React.FC<Props> = ({ isPhone, refreshKey, a, onNew, onWalkInQr }) => {
+const CheckInsView: React.FC<Props> = ({ isPhone, refreshKey, a, onNew, onNewBooking, onWalkInQr }) => {
   const [q, setQ] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -76,6 +76,7 @@ const CheckInsView: React.FC<Props> = ({ isPhone, refreshKey, a, onNew, onWalkIn
               <Btn tone="primary" onClick={onNew}>
                 <Plus className="h-4 w-4" /> New check-in
               </Btn>
+              {onNewBooking && <Btn onClick={onNewBooking}>New booking</Btn>}
               <Btn onClick={onWalkInQr}>
                 <QrCode className="h-4 w-4" /> Walk-in QR
               </Btn>

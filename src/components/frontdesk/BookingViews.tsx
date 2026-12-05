@@ -19,6 +19,8 @@ import {
   todayIso,
   waLink,
   addDays,
+  balanceDue,
+  isAdvance,
 } from "@/lib/frontdeskUtils";
 import IdPhotos from "./IdPhotos";
 import { Btn, SourceBadge, StatusBadge } from "./ui";
@@ -29,6 +31,7 @@ export type Actions = {
   qr: (b: Booking) => void;
   checkout: (b: Booking) => void;
   verify: (b: Booking) => void;
+  cancel?: (b: Booking) => void;
 };
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -42,6 +45,7 @@ export const BookingCard: React.FC<{ b: Booking; a: Actions; attention?: boolean
   if (s === "verify") meta = `Guest form received · ${meta}`;
   if (s === "checkedin" && b.checkout < today) meta = `Check-out was due ${fmtShort(b.checkout)} · ${meta}`;
   if (s === "checkedout" && b.checkedOutAt) meta += ` · out at ${t12(b.checkedOutAt.split(" ")[1])}`;
+  if (isAdvance(b) && isOpen(b) && Number(b.totalAmount) > 0) meta += balanceDue(b) > 0 ? ` · Balance ₹${balanceDue(b).toLocaleString("en-IN")}` : " · Paid in full";
   if (s === "cancelled" && /cancellation/i.test(b.payment || "")) meta += ` · ${(b.payment || "").split("|").pop()?.trim()}`;
   return (
     <div className={`mb-2.5 rounded-xl border border-slate-200 bg-white p-3 ${attention ? "border-l-4 border-l-[#c9a24b]" : ""}`}>
@@ -73,6 +77,11 @@ export const BookingCard: React.FC<{ b: Booking; a: Actions; attention?: boolean
           {s === "checkedin" && b.checkout <= today && (
             <Btn tone="primary" size="sm" onClick={() => a.checkout(b)}>
               Mark checked out
+            </Btn>
+          )}
+          {s === "checkedin" && b.checkout > today && (
+            <Btn size="sm" onClick={() => a.checkout(b)}>
+              Check out early
             </Btn>
           )}
           {b.mobile && s !== "checkedout" && (
@@ -156,7 +165,10 @@ export const BookingDetails: React.FC<{ b: Booking; a: Actions }> = ({ b, a }) =
           </Sec>
           <Sec t="PAYMENT">
             <div className="grid grid-cols-[104px_1fr] gap-x-2.5 gap-y-1 text-[13.5px] leading-normal sm:grid-cols-[118px_1fr]">
+              {Number(b.totalAmount) > 0 && <KV k="Total agreed">{inr(b.totalAmount)}</KV>}
+              {Number(b.advanceAmount) > 0 && <KV k="Advance">{inr(b.advanceAmount)}{b.advanceMode ? ` · ${b.advanceMode}` : ""}</KV>}
               <KV k="Amount paid">{inr(b.amountPaid)}</KV>
+              {Number(b.totalAmount) > 0 && <KV k="Balance due">{balanceDue(b) > 0 ? <b className="text-amber-700">{inr(String(balanceDue(b)))}</b> : "Nil"}</KV>}
               <KV k="Amount earned">{inr(b.amountEarned)}</KV>
               {b.deskAmount && <KV k="Collected at desk">{inr(b.deskAmount)}{b.deskMode ? ` · ${b.deskMode}` : ""}</KV>}
               {b.payment && <KV k="Payment">{b.payment}</KV>}
@@ -185,7 +197,7 @@ export const BookingDetails: React.FC<{ b: Booking; a: Actions }> = ({ b, a }) =
             <div>
               {b.checkedOutAt ? (
                 <>
-                  Checked out {fmtStamp(b.checkedOutAt)}
+                  Checked out{b.checkout && b.checkedOutAt.slice(0, 10) < b.checkout ? " early" : ""} {fmtStamp(b.checkedOutAt)}
                   {b.checkedOutBy ? ` · by ${b.checkedOutBy}` : ""}
                 </>
               ) : (
@@ -213,6 +225,11 @@ export const BookingDetails: React.FC<{ b: Booking; a: Actions }> = ({ b, a }) =
           {isOpen(b) && (
             <Btn tone="primary" onClick={() => a.complete(b)}>
               Complete check-in
+            </Btn>
+          )}
+          {isOpen(b) && isAdvance(b) && a.cancel && (
+            <Btn tone="danger" onClick={() => a.cancel && a.cancel(b)}>
+              Cancel booking
             </Btn>
           )}
           {isOpen(b) && b.guestKey && (

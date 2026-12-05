@@ -27,6 +27,7 @@ const BAR: Record<string, string> = {
   MakeMyTrip: "bg-blue-600",
   Agoda: "bg-violet-600",
   "Booking.com": "bg-sky-700",
+  Google: "bg-amber-500",
   Direct: "bg-emerald-600",
   Other: "bg-slate-500",
 };
@@ -45,7 +46,7 @@ type Props = {
 
 const Legend = () => (
   <div className="mb-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-slate-700">
-    {(["Airbnb", "MakeMyTrip", "Agoda", "Direct"] as const).map((p) => (
+    {(["Airbnb", "MakeMyTrip", "Agoda", "Google", "Direct"] as const).map((p) => (
       <span key={p} className="inline-flex items-center gap-1.5">
         <i className={`inline-block h-3 w-3 rounded-sm ${BAR[p]}`} />
         {p}
@@ -146,17 +147,17 @@ const CalendarView: React.FC<Props> = ({ rooms, isPhone, refreshKey, onOpenBooki
   const selBar = sel ? (
     <div className="mb-2.5 flex flex-wrap items-center gap-2 rounded-xl border border-[#e8cf96] bg-[#fbf1dc] px-3 py-2 text-[13px]">
       <span>
-        Blocking <b>{sel.room}</b> from <b>{fmtDay(sel.day)}</b>. Now tap the last night.
+        <b>{sel.room}</b> from <b>{fmtDay(sel.day)}</b>. Now tap the last night.
       </span>
       <Btn tone="gold" size="sm" onClick={() => (onNewBlock(sel.room, sel.day, sel.day), setSel(null))}>
-        Block just this night
+        Just this night
       </Btn>
       <Btn size="sm" onClick={() => setSel(null)}>
         Cancel
       </Btn>
     </div>
   ) : (
-    <div className="mb-2.5 text-xs text-slate-500">To block a room, tap its first night, then its last night.</div>
+    <div className="mb-2.5 text-xs text-slate-500">To book or block a room, tap its first night, then its last night.</div>
   );
 
   // unassigned bookings per type (OTA bookings that only name a room type)

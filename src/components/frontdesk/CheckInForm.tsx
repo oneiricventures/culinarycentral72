@@ -19,7 +19,7 @@ import { Btn, FieldError, Label, Modal, SourceBadge, Stepper, inputCls } from ".
 
 const PAY_MODES = ["UPI", "Cash", "Card"] as const;
 const OTA_RE = /airbnb|make\s?my\s?trip|goibibo|mmt|agoda|booking\.?com/i;
-const SOURCES = ["Direct", "Airbnb", "MakeMyTrip", "Agoda", "Booking.com", "Other"] as const;
+const SOURCES = ["Direct", "Google", "Airbnb", "MakeMyTrip", "Agoda", "Booking.com", "Other"] as const;
 
 type Props = {
   booking: Booking | null; // null = new walk-in / direct check-in
@@ -33,7 +33,8 @@ const blankGuest = (name = ""): GuestEntry => ({ name, front: null, back: null }
 
 const CheckInForm: React.FC<Props> = ({ booking: b, rooms, onClose, onSaved, onShowQr }) => {
   const today = todayIso();
-  const checkin = b?.checkin || today;
+  const [checkinNew, setCheckinNew] = useState(today); // new check-ins can be backdated
+  const checkin = b?.checkin || checkinNew;
   const [name, setName] = useState("");
   const [source, setSource] = useState<(typeof SOURCES)[number]>("Direct");
   const [sourceOther, setSourceOther] = useState("");
@@ -42,9 +43,11 @@ const CheckInForm: React.FC<Props> = ({ booking: b, rooms, onClose, onSaved, onS
   const [mobile, setMobile] = useState(b?.mobile || "");
   const [email, setEmail] = useState(b?.email || "");
   const [room, setRoom] = useState(b?.assignedRoom || "");
-  const [amount, setAmount] = useState("");
+  const advTotal = Number(b?.totalAmount) || 0;
+  const advBalance = advTotal > 0 ? Math.max(0, advTotal - (Number(b?.advanceAmount) || 0)) : 0;
+  const [amount, setAmount] = useState(advBalance > 0 ? String(advBalance) : "");
   const [payMode, setPayMode] = useState("");
-  const amountRequired = b ? !OTA_RE.test(b.platform || b.source || "") : source === "Direct" || source === "Other";
+  const amountRequired = b ? (advTotal > 0 ? advBalance > 0 : !OTA_RE.test(b.platform || b.source || "")) : source === "Direct" || source === "Google" || source === "Other";
   const [from, setFrom] = useState(b?.from || "");
   const [to, setTo] = useState(b?.to || "");
   const [consent, setConsent] = useState(true);
@@ -91,7 +94,8 @@ const CheckInForm: React.FC<Props> = ({ booking: b, rooms, onClose, onSaved, onS
     const e: Record<string, string> = {};
     if (!b && !name.trim()) e.name = "Enter the guest’s full name";
     if (!b && source === "Other" && !sourceOther.trim()) e.sourceOther = "Type the booking source";
-    if (!b && !(checkout > today)) e.checkout = "Check-out must be after today";
+    if (!b && !(checkinNew <= today)) e.checkin = "Check-in can't be a future date";
+    if (!b && !(checkout > checkin)) e.checkout = "Check-out must be after check-in";
     if (!mobile.trim()) e.phone = "Enter the mobile number";
     else if (!validPhone(mobile)) e.phone = "Enter a 10-digit mobile number";
     if (!validEmail(email)) e.email = "Check the email address";
@@ -146,6 +150,9 @@ const CheckInForm: React.FC<Props> = ({ booking: b, rooms, onClose, onSaved, onS
       if (res.result === "error" && res.field === "room") {
         setErr("room", res.message || "Room not free");
         scrollToFirstError();
+      } else if (res.result === "error" && (res.field === "checkin" || res.field === "checkout")) {
+        setErr(res.field, res.message || "Check the dates");
+        scrollToFirstError();
       } else if (res.result === "error" && (res.field === "deskAmount" || res.field === "deskMode")) {
         setErr(res.field === "deskAmount" ? "amount" : "payMode", res.message || "Check the payment");
         scrollToFirstError();
@@ -179,7 +186,11 @@ const CheckInForm: React.FC<Props> = ({ booking: b, rooms, onClose, onSaved, onS
           {fmtDay(b.checkin)} → {fmtDay(b.checkout)} · {nights(b)} night{nights(b) === 1 ? "" : "s"}
           <div className="text-xs text-slate-500">
             {b.bookingRef}
-            {b.amountPaid ? ` · ${inr(b.amountPaid)}` : ""}
+            {advTotal > 0
+              ? ` · Total ${inr(String(advTotal))} · Advance ${inr(b.advanceAmount)}${b.advanceMode ? " " + b.advanceMode : ""} · Balance ${inr(String(advBalance))}`
+              : b.amountPaid
+                ? ` · ${inr(b.amountPaid)}`
+                : ""}
             {b.payment ? ` · ${b.payment}` : ""}
           </div>
         </div>
@@ -234,20 +245,45 @@ const CheckInForm: React.FC<Props> = ({ booking: b, rooms, onClose, onSaved, onS
               )}
             </div>
             <div>
+              <Label>Check-in *</Label>
+              <input
+                type="date"
+                className={inputCls(!!errors.checkin)}
+                data-err={errors.checkin ? "1" : undefined}
+                max={today}
+                value={checkinNew}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setCheckinNew(v);
+                  setErr("checkin", null);
+                  if (v && checkout <= v) setCheckout(addDays(v, 1));
+                }}
+              />
+              <FieldError msg={errors.checkin} />
+            </div>
+          </div>
+          <div className="mb-3 grid grid-cols-2 gap-2.5">
+            <div>
               <Label>Check-out *</Label>
               <input
                 type="date"
                 className={inputCls(!!errors.checkout)}
                 data-err={errors.checkout ? "1" : undefined}
-                min={addDays(today, 1)}
+                min={addDays(checkin, 1)}
                 value={checkout}
                 onChange={(e) => {
                   setCheckout(e.target.value);
                   setErr("checkout", null);
                 }}
               />
-              <div className="mt-1 text-[11.5px] text-slate-500">Check-in: today</div>
               <FieldError msg={errors.checkout} />
+            </div>
+            <div className="self-end pb-1 text-[11.5px] leading-snug text-slate-500">
+              {checkinNew < today
+                ? checkout < today
+                  ? "Past stay — it will be saved as checked out."
+                  : "Backdated check-in."
+                : "Check-in today. Pick an earlier date for a past stay."}
             </div>
           </div>
         </>
@@ -309,7 +345,7 @@ const CheckInForm: React.FC<Props> = ({ booking: b, rooms, onClose, onSaved, onS
 
       <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2.5">
         <div className="min-w-0">
-          <Label optional={!amountRequired}>{amountRequired ? "Amount collected (₹) *" : "Extra collected at desk (₹)"}</Label>
+          <Label optional={!amountRequired}>{advBalance > 0 ? "Balance collected (₹) *" : amountRequired ? "Amount collected (₹) *" : "Extra collected at desk (₹)"}</Label>
           <input
             className={inputCls(!!errors.amount)}
             data-err={errors.amount ? "1" : undefined}

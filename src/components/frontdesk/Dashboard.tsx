@@ -1,12 +1,13 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Home, List, LogOut, Menu as MenuIcon, Plus, QrCode } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { CalendarDays, CalendarPlus, Home, List, LogOut, Menu as MenuIcon, Plus, QrCode } from "lucide-react";
 import Brand from "./Brand";
 import NotificationsControl from "./NotificationsControl";
 import HomeView from "./HomeView";
 import CalendarView from "./CalendarView";
 import CheckInsView from "./CheckInsView";
 import CheckInForm from "./CheckInForm";
-import { BlockDialog, CheckoutDialog, DetailsDialog, GuestQrDialog, VerifyDialog, ViewBlockDialog } from "./Dialogs";
+import { BlockDialog, CancelBookingDialog, CheckoutDialog, ChoiceDialog, DetailsDialog, GuestQrDialog, VerifyDialog, ViewBlockDialog } from "./Dialogs";
+import NewBookingForm from "./NewBookingForm";
 import type { Actions } from "./BookingViews";
 import { Toast } from "./ui";
 import { api, getName, setUnauthorizedHandler, type Block, type Booking, type Me, type Room } from "@/lib/frontdeskApi";
@@ -20,6 +21,10 @@ type ModalState =
   | { kind: "qr"; b: Booking | null }
   | { kind: "verify"; b: Booking }
   | { kind: "block"; room: string; from: string; last: string }
+  | { kind: "booking"; room?: string; from?: string; checkout?: string }
+  | { kind: "cancel"; b: Booking }
+  | { kind: "newChoice" }
+  | { kind: "rangeChoice"; room: string; from: string; last: string }
   | { kind: "viewblock"; k: Block }
   | null;
 
@@ -97,6 +102,42 @@ const Dashboard: React.FC<Props> = ({ onLogout }) => {
     setToast(msg);
     window.setTimeout(() => setToast(null), 3400);
   }, []);
+  // Phone back button: close the open screen first, go back to Home, and only close the app on a second press.
+  const navRef = useRef({ modal: null as ModalState, view: "home" as View, flash });
+  navRef.current = { modal, view, flash };
+  useEffect(() => {
+    const guard = () => window.history.pushState({ frontdeskGuard: true }, "");
+    guard();
+    let armed = false;
+    let timer: number | undefined;
+    const onBack = () => {
+      const { modal: m, view: v, flash: say } = navRef.current;
+      if (m) {
+        setModal(null);
+        guard();
+        return;
+      }
+      if (v !== "home") {
+        setView("home");
+        window.scrollTo({ top: 0 });
+        guard();
+        return;
+      }
+      if (armed) return;
+      armed = true;
+      say("Press back again to close the app");
+      timer = window.setTimeout(() => {
+        armed = false;
+        guard();
+      }, 2500);
+    };
+    window.addEventListener("popstate", onBack);
+    return () => {
+      window.removeEventListener("popstate", onBack);
+      window.clearTimeout(timer);
+    };
+  }, []);
+
   const done = useCallback(
     (msg: string) => {
       setModal(null);
@@ -112,6 +153,7 @@ const Dashboard: React.FC<Props> = ({ onLogout }) => {
     qr: (b) => setModal({ kind: "qr", b }),
     checkout: (b) => setModal({ kind: "checkout", b }),
     verify: (b) => setModal({ kind: "verify", b }),
+    cancel: (b) => setModal({ kind: "cancel", b }),
   };
 
   const signOut = async () => {
@@ -142,10 +184,10 @@ const Dashboard: React.FC<Props> = ({ onLogout }) => {
         refreshKey={refreshKey}
         onOpenBooking={(b) => setModal({ kind: "details", b })}
         onOpenBlock={(k) => setModal({ kind: "viewblock", k })}
-        onNewBlock={(room, from, last) => setModal({ kind: "block", room, from, last })}
+        onNewBlock={(room, from, last) => setModal({ kind: "rangeChoice", room, from, last })}
       />
     ) : view === "checkins" ? (
-      <CheckInsView isPhone={isPhone} refreshKey={refreshKey} a={a} onNew={() => setModal({ kind: "checkin", b: null })} onWalkInQr={() => setModal({ kind: "qr", b: null })} />
+      <CheckInsView isPhone={isPhone} refreshKey={refreshKey} a={a} onNew={() => setModal({ kind: "checkin", b: null })} onNewBooking={() => setModal({ kind: "booking" })} onWalkInQr={() => setModal({ kind: "qr", b: null })} />
     ) : (
       <>
         <h1 className="mb-3 text-xl font-bold text-[#16233f]">Menu</h1>
@@ -157,6 +199,9 @@ const Dashboard: React.FC<Props> = ({ onLogout }) => {
               {me?.email ? ` · ${me.email}` : ""}
             </div>
           </div>
+          <button type="button" onClick={() => setModal({ kind: "booking" })} className="flex w-full items-center gap-3 border-b border-slate-100 px-2 py-3.5 text-left text-sm font-medium text-slate-700">
+            <CalendarPlus className="h-5 w-5" /> New booking (advance)
+          </button>
           <button type="button" onClick={() => setModal({ kind: "qr", b: null })} className="flex w-full items-center gap-3 border-b border-slate-100 px-2 py-3.5 text-left text-sm font-medium text-slate-700">
             <QrCode className="h-5 w-5" /> Walk-in guest QR
           </button>
@@ -209,6 +254,10 @@ const Dashboard: React.FC<Props> = ({ onLogout }) => {
               <Plus className="h-5 w-5" />
               {sideOpen && "New check-in"}
             </button>
+            <button type="button" onClick={() => setModal({ kind: "booking" })} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-100" title="New booking (advance)">
+              <CalendarPlus className="h-5 w-5" />
+              {sideOpen && "New booking"}
+            </button>
             <button type="button" onClick={() => setModal({ kind: "qr", b: null })} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-100" title="Walk-in guest QR">
               <QrCode className="h-5 w-5" />
               {sideOpen && "Walk-in guest QR"}
@@ -228,7 +277,7 @@ const Dashboard: React.FC<Props> = ({ onLogout }) => {
         <>
           <button
             type="button"
-            onClick={() => setModal({ kind: "checkin", b: null })}
+            onClick={() => setModal({ kind: "newChoice" })}
             className="fixed bottom-[84px] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#c9a24b] text-white shadow-xl"
             aria-label="New check-in"
           >
@@ -257,6 +306,35 @@ const Dashboard: React.FC<Props> = ({ onLogout }) => {
       {modal?.kind === "checkout" && <CheckoutDialog b={modal.b} onClose={() => setModal(null)} onDone={done} />}
       {modal?.kind === "qr" && <GuestQrDialog b={modal.b} onClose={() => setModal(null)} onToast={flash} />}
       {modal?.kind === "verify" && <VerifyDialog b={modal.b} rooms={rooms} onClose={() => setModal(null)} onDone={done} />}
+      {modal?.kind === "booking" && (
+        <NewBookingForm rooms={rooms} prefill={{ room: modal.room, from: modal.from, checkout: modal.checkout }} onClose={() => setModal(null)} onSaved={done} />
+      )}
+      {modal?.kind === "cancel" && <CancelBookingDialog b={modal.b} onClose={() => setModal(null)} onDone={done} />}
+      {modal?.kind === "newChoice" && (
+        <ChoiceDialog
+          title="Add"
+          onClose={() => setModal(null)}
+          options={[
+            { label: "Check in a guest now", hint: "Guest is at the desk (ID photos, payment)", tone: "primary", onPick: () => setModal({ kind: "checkin", b: null }) },
+            { label: "New booking (advance)", hint: "Direct, phone or Google booking for today or a later date", onPick: () => setModal({ kind: "booking" }) },
+          ]}
+        />
+      )}
+      {modal?.kind === "rangeChoice" && (
+        <ChoiceDialog
+          title={`${modal.room} · ${modal.from}${modal.last !== modal.from ? " → " + modal.last : ""}`}
+          onClose={() => setModal(null)}
+          options={[
+            {
+              label: "New booking for these nights",
+              hint: "Advance booking — the guest checks in on arrival",
+              tone: "primary",
+              onPick: () => setModal({ kind: "booking", room: modal.room, from: modal.from, checkout: addDays(modal.last, 1) }),
+            },
+            { label: "Block the room", hint: "Maintenance, owner use, etc.", onPick: () => setModal({ kind: "block", room: modal.room, from: modal.from, last: modal.last }) },
+          ]}
+        />
+      )}
       {modal?.kind === "block" && <BlockDialog room={modal.room} from={modal.from} last={modal.last} onClose={() => setModal(null)} onDone={done} />}
       {modal?.kind === "viewblock" && <ViewBlockDialog k={modal.k} onClose={() => setModal(null)} onDone={done} />}
       <Toast msg={toast} />
