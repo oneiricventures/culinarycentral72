@@ -10,7 +10,7 @@ import { BlockDialog, CancelBookingDialog, CheckoutDialog, ChoiceDialog, Details
 import NewBookingForm from "./NewBookingForm";
 import type { Actions } from "./BookingViews";
 import { Toast } from "./ui";
-import { api, getName, setUnauthorizedHandler, type Block, type Booking, type Me, type Room } from "@/lib/frontdeskApi";
+import { api, errMsg, getName, setUnauthorizedHandler, type Block, type Booking, type Me, type Room } from "@/lib/frontdeskApi";
 import { addDays, todayIso } from "@/lib/frontdeskUtils";
 
 type View = "home" | "calendar" | "checkins" | "menu";
@@ -154,6 +154,9 @@ const Dashboard: React.FC<Props> = ({ onLogout }) => {
     checkout: (b) => setModal({ kind: "checkout", b }),
     verify: (b) => setModal({ kind: "verify", b }),
     cancel: (b) => setModal({ kind: "cancel", b }),
+    ack: (b) => {
+      api("ack", { id: b.id }).then((r) => (r.result === "success" ? done("Noted — removed from Needs attention") : flash(errMsg(r))));
+    },
   };
 
   const signOut = async () => {

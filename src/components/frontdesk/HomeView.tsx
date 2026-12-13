@@ -34,7 +34,7 @@ const HomeView: React.FC<Props> = ({ name, rooms, bookings, blocks, loading, err
     const s = statusOf(b);
     if (s === "verify") return true;
     if (s === "pending" && b.checkin >= today) return true;
-    if (s === "cancelled" && b.checkin >= today && b.checkin <= addDays(today, 7)) return true;
+    if (s === "cancelled" && !b.acknowledged && b.checkin >= today && b.checkin <= addDays(today, 7)) return true;
     if (s === "checkedin" && b.checkout && b.checkout < today) return true; // check-out overdue
     return false;
   });

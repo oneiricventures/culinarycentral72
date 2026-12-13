@@ -32,6 +32,7 @@ export type Actions = {
   checkout: (b: Booking) => void;
   verify: (b: Booking) => void;
   cancel?: (b: Booking) => void;
+  ack?: (b: Booking) => void;
 };
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -57,6 +58,16 @@ export const BookingCard: React.FC<{ b: Booking; a: Actions; attention?: boolean
         <StatusBadge b={b} />
       </div>
       <div className="mt-1 text-[12.5px] leading-relaxed text-slate-500">{meta}</div>
+      {attention && s === "cancelled" && a.ack && (
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          <Btn tone="primary" size="sm" onClick={() => a.ack && a.ack(b)}>
+            ✓ Got it
+          </Btn>
+          <Btn size="sm" onClick={() => a.details(b)}>
+            Details
+          </Btn>
+        </div>
+      )}
       {s !== "cancelled" && s !== "rejected" && (
         <div className="mt-2.5 flex flex-wrap gap-2">
           {s === "verify" && (

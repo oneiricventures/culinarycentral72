@@ -426,11 +426,13 @@ export const CancelBookingDialog: React.FC<{ b: Booking; onClose: () => void; on
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const isGroup = /^GRP-/.test(b.bookingRef || "");
+  const [all, setAll] = useState(isGroup);
   const go = async () => {
     setBusy(true);
-    const r = await api("cancelBooking", { id: b.id, reason: reason.trim() });
+    const r = await api<{ cancelled: number }>("cancelBooking", { id: b.id, reason: reason.trim(), all });
     setBusy(false);
-    if (r.result === "success") onDone(`Booking cancelled · ${displayName(b)}`);
+    if (r.result === "success") onDone(r.cancelled > 1 ? `${r.cancelled} rooms cancelled · group ${b.bookingRef}` : `Booking cancelled · ${displayName(b)}`);
     else setErr(errMsg(r));
   };
   return (
@@ -452,6 +454,15 @@ export const CancelBookingDialog: React.FC<{ b: Booking; onClose: () => void; on
       </p>
       {Number(b.advanceAmount) > 0 && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Advance of ₹{b.advanceAmount} was received — settle any refund with the guest.</p>
+      )}
+      {isGroup && (
+        <label className="mb-3 flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#16233f]" checked={all} onChange={(e) => setAll(e.target.checked)} />
+          <span>
+            Cancel all rooms of group {b.bookingRef}
+            <span className="block text-xs text-slate-500">Untick to cancel only {roomLabel(b)}.</span>
+          </span>
+        </label>
       )}
       <Label optional>Reason</Label>
       <input className={inputCls()} placeholder="e.g. Guest changed plans" value={reason} onChange={(e) => setReason(e.target.value)} />

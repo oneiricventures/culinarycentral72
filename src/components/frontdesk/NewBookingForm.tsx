@@ -25,7 +25,7 @@ const NewBookingForm: React.FC<Props> = ({ rooms, prefill, onClose, onSaved }) =
   const [checkin, setCheckin] = useState(prefill?.from && prefill.from >= today ? prefill.from : today);
   const [checkout, setCheckout] = useState(prefill?.checkout && prefill.checkout > checkin ? prefill.checkout : addDays(prefill?.from && prefill.from >= today ? prefill.from : today, 1));
   const [guests, setGuests] = useState(2);
-  const [room, setRoom] = useState(prefill?.room || "");
+  const [picked, setPicked] = useState<string[]>(prefill?.room ? [prefill.room] : []);
   const [total, setTotal] = useState("");
   const [advance, setAdvance] = useState("");
   const [advMode, setAdvMode] = useState("");
@@ -69,8 +69,9 @@ const NewBookingForm: React.FC<Props> = ({ rooms, prefill, onClose, onSaved }) =
     if (source === "Other" && !sourceOther.trim()) e.sourceOther = "Type the booking source";
     if (!(checkin >= today)) e.checkin = "Check-in must be today or later";
     if (!(checkout > checkin)) e.checkout = "Check-out must be after check-in";
-    if (!room) e.room = "Choose the room";
-    else if (free && !free.has(room)) e.room = `${room} is not free for these dates`;
+    const notFree = free ? picked.filter((r) => !free.has(r)) : [];
+    if (!picked.length) e.room = "Choose at least one room";
+    else if (notFree.length) e.room = `${notFree.join(", ")} ${notFree.length > 1 ? "are" : "is"} not free for these dates`;
     if (!(totalN > 0)) e.total = "Enter the total amount agreed";
     if (advance.trim() && advN > totalN && totalN > 0) e.advance = "Advance can’t be more than the total";
     if (advN > 0 && !advMode) e.advanceMode = "Choose how the advance was paid";
@@ -93,7 +94,8 @@ const NewBookingForm: React.FC<Props> = ({ rooms, prefill, onClose, onSaved }) =
       checkin,
       checkout,
       guestCount: guests,
-      room,
+      rooms: picked,
+      room: picked[0],
       total: totalN,
       advance: advN,
       advanceMode: advN > 0 ? advMode : "",
@@ -101,7 +103,7 @@ const NewBookingForm: React.FC<Props> = ({ rooms, prefill, onClose, onSaved }) =
     });
     setBusy(false);
     if (r.result === "success") {
-      onSaved(`Booking saved · ${room} · ${checkin === today ? "today" : checkin}`);
+      onSaved(`Booking saved · ${picked.join(", ")} · ${checkin === today ? "today" : checkin}`);
       return;
     }
     const map: Record<string, string> = { name: "name", phone: "phone", checkin: "checkin", checkout: "checkout", room: "room", total: "total", advance: "advance", advanceMode: "advanceMode" };
@@ -143,7 +145,7 @@ const NewBookingForm: React.FC<Props> = ({ rooms, prefill, onClose, onSaved }) =
           <FieldError msg={errors.phone} />
         </div>
         <div>
-          <Label>Guests *</Label>
+          <Label>{picked.length > 1 ? "Guests (all rooms) *" : "Guests *"}</Label>
           <Stepper value={guests} onChange={setGuests} />
         </div>
       </div>
@@ -186,23 +188,47 @@ const NewBookingForm: React.FC<Props> = ({ rooms, prefill, onClose, onSaved }) =
         </div>
       </div>
       <div className="mb-3">
-        <Label>Room *</Label>
-        <select className={inputCls(!!errors.room)} {...field("room")} value={room} onChange={(e) => (setRoom(e.target.value), setErr("room", null))}>
-          <option value="">{free ? `Choose room · ${nights} night${nights === 1 ? "" : "s"}` : "Checking free rooms…"}</option>
-          {roomTypes(rooms).map((t) => (
-            <optgroup key={t.type} label={t.type}>
-              {t.rooms.map((r) => {
-                const busyRoom = free ? !free.has(r.room) : false;
-                return (
-                  <option key={r.room} value={r.room} disabled={busyRoom}>
-                    {r.room}
-                    {busyRoom ? " — not free" : avail && airbnbBlocked(avail.blocks, r.room, checkin, checkout) ? " — blocked on Airbnb" : ""}
-                  </option>
-                );
-              })}
-            </optgroup>
-          ))}
-        </select>
+        <Label>Rooms * <span className="font-normal text-slate-400">· tap one or more · {nights} night{nights === 1 ? "" : "s"}</span></Label>
+        <div {...field("room")} className={`rounded-xl border p-2.5 ${errors.room ? "border-red-500 bg-red-50/40" : "border-slate-200"}`}>
+          {!free && <div className="py-1 text-xs text-slate-500">Checking free rooms…</div>}
+          {free &&
+            roomTypes(rooms).map((t) => (
+              <div key={t.type} className="mb-1.5 last:mb-0">
+                <div className="mb-1 text-[11px] font-bold tracking-wider text-slate-500">{t.type.toUpperCase()}</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {t.rooms.map((r) => {
+                    const busyRoom = !free.has(r.room);
+                    const on = picked.includes(r.room);
+                    const ab = !busyRoom && avail && airbnbBlocked(avail.blocks, r.room, checkin, checkout);
+                    return (
+                      <button
+                        key={r.room}
+                        type="button"
+                        disabled={busyRoom && !on}
+                        onClick={() => {
+                          setPicked((p) => (p.includes(r.room) ? p.filter((x) => x !== r.room) : [...p, r.room]));
+                          setErr("room", null);
+                        }}
+                        className={`min-h-[38px] rounded-lg border px-3 text-[13px] font-semibold ${
+                          on ? "border-[#16233f] bg-[#16233f] text-white" : busyRoom ? "border-slate-200 bg-slate-100 text-slate-400 line-through" : "border-slate-300 bg-white text-[#16233f]"
+                        }`}
+                        title={busyRoom ? "Not free" : ab ? "Blocked on Airbnb" : ""}
+                      >
+                        {on ? "✓ " : ""}
+                        {r.room}
+                        {ab ? " ·A" : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+        </div>
+        {picked.length > 1 && (
+          <div className="mt-1 text-[11.5px] text-slate-500">
+            {picked.length} rooms — saved as one group; total, advance and guests are split across the rooms. Each room is checked in separately on arrival.
+          </div>
+        )}
         <FieldError msg={errors.room} />
       </div>
       <div className="mb-3 grid grid-cols-2 gap-2.5">
