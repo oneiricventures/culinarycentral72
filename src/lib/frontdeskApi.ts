@@ -101,6 +101,7 @@ export type CheckInRow = {
   totalAmount?: string; // advance bookings: total agreed
   advanceAmount?: string; // advance received when booking
   advanceMode?: string;
+  acknowledged?: string; // "Got it" pressed on Needs attention
 };
 export type Booking = CheckInRow;
 
